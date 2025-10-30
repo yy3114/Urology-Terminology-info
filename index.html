@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>泌尿科詞語關聯遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        
+        /* 1. 基礎佈局與背景 */
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #f0f4f8 0%, #e0e7ee 100%);
+            padding: 20px;
+            margin: 0;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        
+        /* 主要遊戲卡片容器 */
+        #game-container {
+            width: 100%;
+            max-width: 550px;
+            background-color: #ffffff;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #1a202c;
+            font-weight: 800;
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+        
+        /* 分數顯示 */
+        #score-display {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #059669;
+            margin: 10px 0 20px 0;
+            padding: 8px 20px;
+            border-radius: 10px;
+            background-color: #d1fae5;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        p {
+            color: #4b5563;
+            margin-bottom: 25px;
+            text-align: center;
+            max-width: 500px;
+            font-size: 1rem;
+        }
+
+        /* 2. 網格卡片區 */
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        /* 3. 拖曳/選擇區 */
+        #drop-zone {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            min-height: 100px;
+            background-color: #f3f4f6;
+            border: 3px solid #cbd5e1;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            width: 100%;
+            padding: 15px;
+            box-sizing: border-box;
+            align-content: center;
+            position: relative; 
+            transition: border-color 0.3s;
+        }
+        
+        /* 拖曳區內部的結果訊息樣式 (提交後的結果) - 修正溢出 */
+        #drop-result-message {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem; /* 確保在大多數螢幕上不會溢出 */
+            font-weight: 900;
+            color: white;
+            border-radius: 12px;
+            z-index: 10;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.4);
+            letter-spacing: 0.5px;
+            text-align: center;
+            padding: 10px; 
+            line-height: 1.2;
+            animation: fadeIn 0.3s;
+        }
+        .result-correct { background-color: rgba(34, 197, 94, 0.95); }
+        .result-incorrect { background-color: rgba(239, 68, 68, 0.95); }
+
+        /* 4. 卡片 (Tile) 樣式 - 增加隨機顏色 */
+        .tile {
+            /* 顏色將由 JS 動態設定 */
+            border: none;
+            border-radius: 10px;
+            padding: 15px 10px;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            font-size: 14px;
+            font-weight: 600;
+            color: #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            line-height: 1.2;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid transparent;
+        }
+        .tile:hover:not(.found) {
+            transform: scale(1.05) translateY(-3px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+            border-color: #3b82f6;
+        }
+        .tile.found {
+            pointer-events: none;
+            cursor: default;
+            color: white !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transform: none;
+            border-color: transparent !important;
+        }
+
+        /* 5. 提交按鈕 */
+        #submit {
+            padding: 15px 40px;
+            background: linear-gradient(90deg, #3b82f6, #2563eb);
+            color: white;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.125rem;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 6px 15px rgba(59, 130, 246, 0.4);
+            letter-spacing: 0.5px;
+            min-width: 200px;
+        }
+        #submit:hover:not(:disabled) {
+            background: linear-gradient(90deg, #2563eb, #1d4ed8);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.5);
+        }
+        #submit:disabled {
+            background: #93c5fd;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        /* 6. 即時提示訊息 */
+        #message {
+            font-size: 1rem;
+            margin-top: 15px;
+            min-height: 48px;
+            font-weight: 600;
+            text-align: center;
+            padding: 10px 20px;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            color: #16a34a; 
+            background-color: #ecfdf5;
+            border: 1px solid #d1fae5;
+            transition: all 0.3s;
+        }
+
+        /* 7. 已找到的群組 */
+        #found-groups {
+            width: 100%;
+            max-width: 550px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 30px;
+            padding: 0 24px; 
+            box-sizing: border-box;
+        }
+        .found-group {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            animation: slideUp 0.5s ease-out;
+        }
+        .category {
+            font-weight: 700;
+            color: white;
+            grid-column: span 4;
+            text-align: center;
+            margin-bottom: 5px;
+            font-size: 1.1rem;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
+            padding-bottom: 5px;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.5);
+        }
+
+        /* 動畫效果 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 600px) {
+            #game-container {
+                padding: 15px;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            #found-groups {
+                padding: 0 15px;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            #score-display {
+                font-size: 1.2rem;
+            }
+            #drop-result-message {
+                font-size: 1.25rem; /* 確保在小螢幕上文字能適當換行 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <h1>泌尿科詞語關聯遊戲</h1>
+        <div id="score-display">分數: 0 / 80</div>
+        <p>點按或拖曳卡片到下方區域來選擇 4 個相關詞語。在選擇中，系統會提供即時提示。</p>
+
+        <div id="drop-zone">
+            <!-- ** 拖曳區內的結果訊息 (提交後的結果) ** -->
+            <div id="drop-result-message"></div>
+            <!-- 選擇的詞語將會在這裡出現 -->
+        </div>
+
+        <button id="submit">提交 (0/4)</button>
+        <div id="message">請選擇 4 個相關詞語進行提交。</div>
+
+        <div id="grid">
+            <!-- 詞語卡片將在這裡生成 -->
+        </div>
+    </div>
+
+    <div id="found-groups">
+        <!-- 找到的群組將會在這裡出現 -->
+    </div>
+
+    <script>
+        // 設定Firebase所需的全局變數，為確保環境兼容性而保留
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // 遊戲數據
+        const initialGroups = [
+            { category: "泌尿系統器官", words: ["腎臟", "膀胱", "輸尿管", "尿道"], color: "#ef4444" }, 
+            { category: "常見泌尿疾病", words: ["腎結石", "尿路感染", "前列腺炎", "尿失禁"], color: "#f97316" },
+            { category: "診斷工具", words: ["膀胱鏡", "超音波", "尿液檢查", "CT掃描"], color: "#eab308" },
+            { category: "治療方法", words: ["手術", "藥物治療", "震波碎石", "雷射療法"], color: "#22c55e" },
+            { category: "泌尿系統癌症", words: ["腎癌", "膀胱癌", "前列腺癌", "睪丸癌"], color: "#06b6d4" },
+            { category: "常見症狀", words: ["血尿", "頻尿", "尿痛", "腰痛"], color: "#3b82f6" },
+            { category: "專科醫師", words: ["泌尿科醫師", "腎臟科醫師", "腫瘤科醫師", "放射科醫師"], color: "#8b5cf6" },
+            { category: "預防措施", words: ["飲水充足", "健康飲食", "定期檢查", "避免菸害"], color: "#ec4899" }
+        ];
+
+        // 隨機粉彩色板 (用於未找到的卡片，增加美感但不提供線索)
+        const pastelColors = [
+            '#fef2f2', '#fff7ed', '#fefce8', '#f0fdf4', 
+            '#eff6ff', '#f5f3ff', '#fdf2f8', '#faf5ff' 
+        ];
+
+        let availableGroups = JSON.parse(JSON.stringify(initialGroups));
+        let allWords = initialGroups.flatMap(g => g.words);
+        allWords = shuffle(allWords);
+
+        // DOM 元素
+        const grid = document.getElementById('grid');
+        const dropZone = document.getElementById('drop-zone');
+        const submitBtn = document.getElementById('submit');
+        const message = document.getElementById('message');
+        const foundGroupsContainer = document.getElementById('found-groups');
+        const scoreDisplay = document.getElementById('score-display');
+        const dropResultMessage = document.getElementById('drop-result-message');
+        
+        let score = 0;
+        const POINTS_PER_GROUP = 10;
+        const MAX_SCORE = initialGroups.length * POINTS_PER_GROUP;
+        
+        // 隨機打亂數組
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 更新分數顯示
+        function updateScore() {
+            scoreDisplay.textContent = `分數: ${score} / ${MAX_SCORE}`;
+        }
+
+        // 初始化遊戲卡片並賦予隨機顏色
+        function initializeTiles() {
+            allWords.forEach((word, index) => {
+                const tile = document.createElement('div');
+                tile.classList.add('tile');
+                tile.textContent = word;
+                tile.id = 'tile-' + index;
+                tile.draggable = true;
+                
+                // 賦予隨機粉彩色
+                const randomColor = pastelColors[index % pastelColors.length]; // 簡單循環，確保所有顏色都被使用
+                tile.style.backgroundColor = randomColor;
+
+                // 拖曳事件
+                tile.addEventListener('dragstart', (e) => {
+                    if (tile.classList.contains('found')) { e.preventDefault(); return; }
+                    e.dataTransfer.setData('text/plain', tile.id);
+                    e.target.style.opacity = '0.4';
+                });
+
+                tile.addEventListener('dragend', (e) => {
+                    e.target.style.opacity = '1';
+                });
+
+                grid.appendChild(tile);
+            });
+        }
+        
+        // 檢查當前選中的詞語是否有潛在關聯，並更新即時提示
+        function checkAndShowHint(selectedWords) {
+            const count = selectedWords.length;
+
+            if (count < 2) {
+                message.textContent = "請選擇 4 個相關詞語進行提交。";
+                message.style.backgroundColor = '#ecfdf5';
+                message.style.color = '#16a34a';
+                return;
+            }
+            
+            let foundMatch = false;
+
+            // 檢查當前的 selectedWords 是否都是某個未找到群組的子集
+            for (const group of availableGroups) {
+                const groupWords = group.words;
+                
+                const allSelectedInGroup = selectedWords.every(word => groupWords.includes(word));
+                
+                if (allSelectedInGroup) {
+                    foundMatch = true;
+                    break;
+                }
+            }
+
+            if (foundMatch) {
+                if (count === 2) {
+                    message.textContent = "✅ 您選取的詞語中似乎有潛在的關聯！";
+                    message.style.backgroundColor = '#d1fae5';
+                    message.style.color = '#059669';
+                } else if (count === 3) {
+                    message.textContent = "✨ 幹得好！您離找到這個類別只差一步了！";
+                    message.style.backgroundColor = '#a7f3d0';
+                    message.style.color = '#047857';
+                }
+            } else {
+                 // 沒有找到任何群組的子集
+                message.textContent = `🤔 您選取的 ${count} 個詞語的關聯性似乎較弱，請再試試其他組合。`;
+                message.style.backgroundColor = '#fee2e2';
+                message.style.color = '#ef4444';
+            }
+        }
+
+
+        // 更新提交按鈕的計數並觸發提示
+        function updateSubmitButton() {
+            const currentTilesInDropZone = Array.from(dropZone.children).filter(el => el.id !== 'drop-result-message');
+            const count = currentTilesInDropZone.length;
+            submitBtn.textContent = `提交 (${count}/4)`;
+
+            if (count === 4) {
+                submitBtn.disabled = false;
+                submitBtn.style.background = 'linear-gradient(90deg, #3b82f6, #2563eb)';
+                message.textContent = "已選滿 4 個詞語，請點擊提交來驗證這組關聯。";
+                message.style.backgroundColor = '#e0f2fe';
+                message.style.color = '#1d4ed8';
+            } else {
+                submitBtn.disabled = true;
+                submitBtn.style.background = '#93c5fd';
+                
+                // 觸發即時提示
+                const selectedWords = currentTilesInDropZone.map(t => t.textContent);
+                checkAndShowHint(selectedWords);
+            }
+            // 重置 dropZone 邊框顏色
+            dropZone.style.borderColor = '#cbd5e1';
+        }
+
+
+        // 點擊/點按切換邏輯
+        document.addEventListener('click', (e) => {
+            const tile = e.target.closest('.tile');
+            if (!tile || tile.classList.contains('found')) return;
+            if (dropResultMessage.style.display === 'flex') return; 
+
+            const currentTilesInDropZone = Array.from(dropZone.children).filter(el => el.id !== 'drop-result-message');
+
+            if (tile.parentNode === grid) {
+                if (currentTilesInDropZone.length < 4) {
+                    dropZone.appendChild(tile);
+                } else {
+                    message.textContent = "❌ 選擇區已滿，請先移除一個詞語！";
+                    message.style.backgroundColor = '#fee2e2';
+                    message.style.color = '#ef4444';
+                }
+            } else if (tile.parentNode === dropZone) {
+                grid.appendChild(tile);
+            }
+            sortGridTiles(); 
+            updateSubmitButton();
+        });
+
+        // 拖曳區域事件 (保留拖曳功能)
+        [grid, dropZone].forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (dropResultMessage.style.display === 'flex') return;
+                
+                const currentTilesInDropZone = Array.from(zone.children).filter(el => el.id !== 'drop-result-message');
+
+                if (zone === dropZone && currentTilesInDropZone.length < 4) {
+                     zone.style.borderColor = '#3b82f6'; 
+                }
+            });
+            zone.addEventListener('dragleave', (e) => {
+                 zone.style.borderColor = '#cbd5e1';
+            });
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.style.borderColor = '#cbd5e1';
+                if (dropResultMessage.style.display === 'flex') return;
+
+                const id = e.dataTransfer.getData('text/plain');
+                const draggedTile = document.getElementById(id);
+                const currentTilesInDropZone = Array.from(dropZone.children).filter(el => el.id !== 'drop-result-message');
+
+
+                if (draggedTile && !draggedTile.classList.contains('found')) {
+                    if (zone === dropZone && currentTilesInDropZone.length >= 4) {
+                        message.textContent = "❌ 選擇區已滿，無法放置！";
+                        message.style.backgroundColor = '#fee2e2';
+                        message.style.color = '#ef4444';
+                        return;
+                    }
+                    zone.appendChild(draggedTile);
+                    sortGridTiles();
+                    updateSubmitButton();
+                }
+            });
+        });
+
+        // 提交按鈕邏輯
+        submitBtn.addEventListener('click', () => {
+            const selectedTiles = Array.from(dropZone.children).filter(el => el.id !== 'drop-result-message');
+            if (selectedTiles.length !== 4) return;
+
+            submitBtn.disabled = true; 
+            
+            const selectedWords = selectedTiles.map(t => t.textContent).sort().join(',');
+            let foundGroup = null;
+
+            // 檢查是否為可用的群組
+            for (let i = 0; i < availableGroups.length; i++) {
+                const group = availableGroups[i];
+                const sortedWords = group.words.slice().sort().join(',');
+                if (selectedWords === sortedWords) {
+                    foundGroup = group;
+                    availableGroups.splice(i, 1);
+                    break;
+                }
+            }
+            
+            if (foundGroup) {
+                // --- ✅ 正確答案 ---
+                score += POINTS_PER_GROUP;
+                updateScore();
+                
+                // 1. 在 DROP ZONE 顯示「正確」和類別名稱
+                dropResultMessage.innerHTML = `✅ 正確！<br/>(${foundGroup.category})`;
+                dropResultMessage.className = 'result-correct';
+                dropResultMessage.style.display = 'flex';
+                
+                setTimeout(() => {
+                    // 清除訊息
+                    dropResultMessage.style.display = 'none';
+                    
+                    const groupElem = document.createElement('div');
+                    groupElem.classList.add('found-group');
+                    groupElem.style.backgroundColor = foundGroup.color;
+
+                    const categoryElem = document.createElement('div');
+                    categoryElem.classList.add('category');
+                    categoryElem.style.backgroundColor = foundGroup.color; 
+                    categoryElem.textContent = foundGroup.category;
+                    groupElem.appendChild(categoryElem);
+                    
+                    // 將找到的卡片移動並標記
+                    selectedTiles.forEach(tile => {
+                        tile.classList.add('found');
+                        tile.style.backgroundColor = foundGroup.color;
+                        tile.style.color = 'white';
+                        tile.draggable = false;
+                        groupElem.appendChild(tile);
+                    });
+
+                    foundGroupsContainer.prepend(groupElem); 
+
+                    // 底部訊息顯示完成資訊
+                    message.textContent = `太棒了！您找到了 "${foundGroup.category}"，獲得 ${POINTS_PER_GROUP} 分！`;
+                    message.style.backgroundColor = '#d1fae5';
+                    message.style.color = '#059669';
+
+                    if (score === MAX_SCORE) {
+                        message.textContent = "🎉 恭喜！您找到了所有關聯詞，總分：" + MAX_SCORE + " 分！";
+                        submitBtn.textContent = "遊戲完成";
+                        submitBtn.style.background = '#10b981'; 
+                    }
+                    updateSubmitButton();
+                }, 800);
+                
+            } else {
+                // --- ❌ 錯誤答案 (放寬認定，不扣分) ---
+                
+                // 嘗試提供一個尚未找到的類別提示
+                const hintCategories = initialGroups.filter(g => {
+                    return availableGroups.some(ag => ag.category === g.category);
+                }).map(g => g.category);
+                
+                let hintText = "請再試一次。";
+                if (hintCategories.length > 0) {
+                     const randomCategory = hintCategories[Math.floor(Math.random() * hintCategories.length)];
+                     // 2. 在 DROP ZONE 顯示「不正確」和提示
+                     hintText = `提示：嘗試尋找「${randomCategory}」類別的關聯詞。`;
+                }
+                
+                dropResultMessage.innerHTML = `❌ 不正確。<br/>${hintText}`;
+                dropResultMessage.className = 'result-incorrect';
+                dropResultMessage.style.display = 'flex';
+
+
+                setTimeout(() => {
+                    // 清除訊息
+                    dropResultMessage.style.display = 'none';
+                    
+                    // 將詞語退回網格
+                    selectedTiles.forEach(tile => {
+                        grid.appendChild(tile);
+                    });
+                    sortGridTiles();
+
+                    // 提交後，底部訊息恢復為引導提示
+                    updateSubmitButton();
+                }, 1500); 
+            }
+        });
+
+        // 確保Grid中的卡片按照初始順序排列 (視覺上)
+        function sortGridTiles() {
+            const allGridTiles = Array.from(grid.children).filter(el => el.id !== 'drop-result-message').sort((a, b) => {
+                const idA = parseInt(a.id.split('-')[1]);
+                const idB = parseInt(b.id.split('-')[1]);
+                return idA - idB;
+            });
+            allGridTiles.forEach(tile => grid.appendChild(tile));
+        }
+
+        initializeTiles();
+        updateSubmitButton();
+        updateScore();
+    </script>
+</body>
+</html>
+
